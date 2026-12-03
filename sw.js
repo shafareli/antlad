@@ -1,6 +1,6 @@
 // Lets the game load offline after the first visit.
 // Bump the version whenever you upload changed files so players get the update.
-const CACHE = "antonym-ladder-v1";
+const CACHE = "antonym-ladder-v2";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon.svg", "icon-180.png", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {

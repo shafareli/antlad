@@ -91,28 +91,30 @@
   .rung .l.changed { background: color-mix(in srgb, var(--primary) 18%, transparent); }
   .m { color: var(--match); }
 
-  .tiles { display: flex; justify-content: center; gap: 10px; }
-  .tile {
-    width: 64px; height: 72px; border-radius: 12px; background: var(--card);
-    font-size: 34px; font-weight: 800; display: grid; place-items: center;
-    border: 2px solid transparent; transition: transform .15s, background .15s;
+  .entry { display: flex; justify-content: center; gap: 10px; }
+  .box-in {
+    width: 62px; height: 70px; border-radius: 12px; border: 2px solid transparent; background: var(--card);
+    color: var(--text); text-align: center; text-transform: uppercase; caret-color: var(--primary);
+    font: 800 32px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 0;
+    -webkit-user-select: text; user-select: text; outline: none; transition: border-color .15s, background .15s;
   }
-  .tile.match { border-color: var(--match); color: var(--match); }
-  .tile.sel { background: var(--primary); color: var(--on-primary); border-color: transparent; transform: scale(1.08); }
+  .box-in::placeholder { color: var(--muted); opacity: .35; }
+  .box-in:focus { border-color: color-mix(in srgb, var(--primary) 55%, transparent); }
+  .box-in.changed { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, var(--card)); }
+  .box-in.bad { border-color: var(--error); background: color-mix(in srgb, var(--error) 10%, var(--card)); }
+  .box-in.m { color: var(--match); }
+  .box-in:disabled { opacity: .5; }
   .shake { animation: shake .36s; }
   @keyframes shake {
     0%,100% { transform: translateX(0); } 15% { transform: translateX(-12px); } 35% { transform: translateX(12px); }
     55% { transform: translateX(-8px); } 75% { transform: translateX(5px); }
   }
-  .msg { min-height: 36px; text-align: center; font-size: 13px; font-weight: 500; color: var(--muted); display: grid; place-items: center; }
+  .submit { height: 50px; border-radius: 25px; background: var(--primary); color: var(--on-primary); font-size: 17px; font-weight: 700; width: 100%; }
+  .submit:disabled { opacity: .45; }
+  .msg { min-height: 40px; text-align: center; font-size: 14px; font-weight: 600; color: var(--muted); display: grid; place-items: center; line-height: 1.35; }
   .msg.err { color: var(--error); }
-
-  .kb { display: flex; flex-direction: column; gap: 8px; transition: opacity .15s; }
-  .kb.off { opacity: .45; }
-  .kb-row { display: flex; gap: 5px; justify-content: center; }
-  .key { flex: 1; max-width: 44px; height: 46px; border-radius: 7px; background: var(--key); font-size: 19px; font-weight: 600; }
-  .key:not(:disabled):active { filter: brightness(.85); }
-  .key.hint { background: var(--target); color: #fff; }
+  .msg.ok { color: var(--match); }
+  .ladder-head { font-size: 12px; font-weight: 600; color: var(--muted); margin: 2px 0 -4px 8px; }
   .controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .ctl { border: 1.5px solid var(--card); border-radius: 22px; height: 42px; font-size: 14px; font-weight: 600; color: var(--primary); }
   .ctl:disabled { opacity: .4; }
@@ -180,15 +182,23 @@
       <div class="badge"><small>TO</small><b class="t" id="g-target"></b></div>
       <div class="score"><b id="g-steps">Steps 0</b><span id="g-par">Par 0</span></div>
     </div>
-    <div class="ladder" id="ladder"></div>
-    <div class="tiles" id="tiles"></div>
+    <form id="entry-form" autocomplete="off">
+      <div class="entry" id="entry">
+        <input class="box-in" maxlength="1" aria-label="Letter 1" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go">
+        <input class="box-in" maxlength="1" aria-label="Letter 2" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go">
+        <input class="box-in" maxlength="1" aria-label="Letter 3" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go">
+        <input class="box-in" maxlength="1" aria-label="Letter 4" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go">
+      </div>
+    </form>
+    <button class="submit" id="submit-btn">Submit</button>
     <div class="msg" id="msg" aria-live="polite"></div>
-    <div class="kb" id="kb"></div>
     <div class="controls">
       <button class="ctl" id="undo-btn">↩ Undo</button>
       <button class="ctl" id="hint-btn">💡 Hint</button>
       <button class="ctl" id="restart-btn">⟲ Restart</button>
     </div>
+    <div class="ladder-head">Your ladder</div>
+    <div class="ladder" id="ladder"></div>
   </section>
 </div>
 
@@ -202,8 +212,8 @@
     <p class="mono">HIDE → SIDE → SITE → SITS → SETS → SEES → SEEK</p>
     <p>That's 6 steps, the fewest possible, so it's par.</p>
     <h3>Moving</h3>
-    <p>Tap one of the four letter tiles, then tap a new letter. If it makes a real word, it's added to your ladder. Use Undo, or tap any earlier word to go back to it. Green letters already match the target.</p>
-    <p>On a computer: press 1–4 (or ← →) to pick a tile, type a letter, Backspace to undo.</p>
+    <p>Type your next word in the four boxes and press Submit (or Enter). It must differ from your current word by exactly one letter. The faint letters show your current word; a blue box is a letter you've changed, and a red box means you've changed too many.</p>
+    <p>Your words build up in the ladder below. Use Undo, or tap any earlier word to go back to it. Green letters already match the target.</p>
     <h3>Stars</h3>
     <p>★★★ finish in par<br>★★ within 2 steps of par<br>★ any finish<br>Any hint caps a level at 2 stars; three or more hints cap it at 1.</p>
     <button class="btn primary" data-close="help">Got it</button>
@@ -305,39 +315,55 @@ const starHTML = n => [0, 1, 2].map(i => i < n ? "★" : '<span class="off">☆<
 const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
 
 function newGame(level) {
-  return { level, ladder: [level.start], sel: null, msg: "Tap a letter, then pick a new one.", err: false, hints: 0, hinted: null, solved: false };
+  return { level, ladder: [level.start], msg: "Type your next word, changing just one letter.", err: false, ok: false, hints: 0, hinted: null, solved: false };
 }
 const current = () => game.ladder[game.ladder.length - 1];
 const steps = () => game.ladder.length - 1;
 
-function say(text, err = false) { game.msg = text; game.err = err; }
+function say(text, err = false, ok = false) { game.msg = text; game.err = err; game.ok = ok; }
 function reject(text) {
   say(text, true); buzz(60);
-  const t = $("tiles"); t.classList.remove("shake"); void t.offsetWidth; t.classList.add("shake");
+  const t = $("entry"); t.classList.remove("shake"); void t.offsetWidth; t.classList.add("shake");
 }
 
-function selectTile(i) {
-  if (game.solved) return;
-  game.sel = game.sel === i ? null : i;
-  render();
+// ---------- Letter boxes ----------
+const boxes = () => [...document.querySelectorAll(".box-in")];
+const typed = () => boxes().map(b => b.value.toUpperCase()).join("");
+function setTyped(word) { boxes().forEach((b, i) => { b.value = word[i] || ""; }); markBoxes(); }
+function clearBoxes(focus = true) { setTyped(""); if (focus) boxes()[0].focus(); }
+// Live feedback while typing: blue = changed letter, red = more than one changed, green text = matches target.
+function markBoxes() {
+  if (!game) return;
+  const cur = current(), tgt = game.level.target, bs = boxes();
+  const changed = bs.filter((b, i) => b.value && b.value.toUpperCase() !== cur[i]).length;
+  bs.forEach((b, i) => {
+    const v = b.value.toUpperCase();
+    b.placeholder = cur[i];
+    const isChanged = v && v !== cur[i];
+    b.classList.toggle("changed", !!isChanged && changed === 1);
+    b.classList.toggle("bad", !!isChanged && changed > 1);
+    b.classList.toggle("m", !!v && v === tgt[i]);
+  });
 }
-function typeLetter(letter) {
+function checkEntry() {
   if (!game || game.solved) return;
-  if (game.sel === null) { reject("First tap the letter you want to change."); return render(); }
-  const cur = current();
-  if (cur[game.sel] === letter) { reject("That's the same letter."); return render(); }
-  submit(cur.slice(0, game.sel) + letter + cur.slice(game.sel + 1));
+  const word = typed(), cur = current();
+  if (word.length < 4 || !/^[A-Z]{4}$/.test(word)) { reject("Fill in all 4 boxes with letters."); return render(); }
+  const n = diffCount(cur, word);
+  if (n === 0) { reject(`That's your current word. Change one letter of ${cur}.`); return render(); }
+  if (n > 1) { reject(`Too many changes: you changed ${n} letters. Only change one letter at a time.`); return render(); }
+  if (!WORDS.has(word)) { reject(`${word} isn't in the dictionary. Try another word.`); return render(); }
+  if (game.ladder.includes(word)) { reject(`You've already used ${word}. Try a different word.`); return render(); }
+  submit(word);
 }
 function submit(word) {
   const cur = current(), L = game.level;
-  if (diffCount(cur, word) !== 1) reject("Change exactly one letter.");
-  else if (!WORDS.has(word)) reject(`${word} isn't in the dictionary.`);
-  else if (game.ladder.includes(word)) reject(`You've already used ${word}.`);
-  else {
+  if (diffCount(cur, word) !== 1 || !WORDS.has(word) || game.ladder.includes(word)) return checkEntry();
+  {
     game.ladder.push(word); game.hinted = null; buzz(10);
     if (word === L.target) {
-      game.solved = true; game.sel = null;
-      say(`Solved in ${steps()} step${plural(steps())}!`);
+      game.solved = true; clearBoxes(false);
+      say(`Solved in ${steps()} step${plural(steps())}!`, false, true);
       const stars = starsFor(steps(), L.par, game.hints);
       const best = recordResult(L.id, steps(), stars);
       render();
@@ -345,17 +371,18 @@ function submit(word) {
       return;
     }
     const left = diffCount(word, L.target);
-    say(`${word} ✓ — ${left} letter${plural(left)} still ${left === 1 ? "differs" : "differ"} from ${L.target}.`);
+    say(`✓ ${word} is a word! ${left} letter${plural(left)} still ${left === 1 ? "differs" : "differ"} from ${L.target}.`, false, true);
+    clearBoxes();
   }
   render();
 }
 function undo() {
   if (game.solved || game.ladder.length < 2) return;
-  game.ladder.pop(); game.hinted = null; say(`Back to ${current()}.`); render();
+  game.ladder.pop(); game.hinted = null; say(`Back to ${current()}.`); clearBoxes(); render();
 }
 function rewind(i) {
   if (game.solved || i >= game.ladder.length - 1) return;
-  game.ladder.length = i + 1; game.hinted = null; say(`Back to ${current()}.`); render();
+  game.ladder.length = i + 1; game.hinted = null; say(`Back to ${current()}.`); clearBoxes(); render();
 }
 function hint() {
   if (game.solved) return;
@@ -363,8 +390,8 @@ function hint() {
   const path = shortestPath(current(), game.level.target, used);
   if (!path || path.length < 2) { reject("No route from here without reusing a word. Try Undo."); return render(); }
   const next = path[1], left = path.length - 1;
-  game.hints++; game.hinted = next; game.sel = changedIndex(current(), next);
-  say(`Try ${next}. Best finish from here: ${left} more step${plural(left)}.`);
+  game.hints++; game.hinted = next; setTyped(next);
+  say(`Hint: try ${next}, then press Submit. Best finish from here: ${left} more step${plural(left)}.`);
   render();
 }
 
@@ -401,19 +428,11 @@ function render() {
   }).join("");
   const lad = $("ladder"); lad.scrollTop = lad.scrollHeight;
 
-  $("tiles").innerHTML = [...cur].map((c, i) =>
-    `<button class="tile${game.sel === i ? " sel" : ""}${tgt[i] === c ? " match" : ""}" data-tile="${i}" ${game.solved ? "disabled" : ""}
-      aria-label="Letter ${c}, position ${i + 1}" aria-pressed="${game.sel === i}">${c}</button>`).join("");
-
-  const msg = $("msg"); msg.textContent = game.msg; msg.classList.toggle("err", game.err);
-
-  const enabled = game.sel !== null && !game.solved;
-  const hintLetter = game.hinted ? game.hinted[changedIndex(cur, game.hinted)] : null;
-  $("kb").classList.toggle("off", !enabled);
-  $("kb").querySelectorAll(".key").forEach(k => {
-    k.disabled = !enabled;
-    k.classList.toggle("hint", k.dataset.key === hintLetter);
-  });
+  const msg = $("msg"); msg.textContent = game.msg;
+  msg.classList.toggle("err", game.err); msg.classList.toggle("ok", !!game.ok);
+  boxes().forEach(b => { b.disabled = game.solved; });
+  $("submit-btn").disabled = game.solved;
+  markBoxes();
   $("undo-btn").disabled = game.ladder.length < 2 || game.solved;
   $("hint-btn").disabled = game.solved;
 }
@@ -441,6 +460,7 @@ function openLevel(id) {
   $("levels-screen").classList.add("hidden");
   $("game-screen").classList.remove("hidden");
   render();
+  clearBoxes();
 }
 function showLevels() {
   game = null; hideDlg("win");
@@ -452,15 +472,11 @@ const showDlg = id => $(id).classList.remove("hidden");
 const hideDlg = id => $(id).classList.add("hidden");
 
 // ---------- Wiring ----------
-$("kb").innerHTML = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"].map(r =>
-  `<div class="kb-row">${[...r].map(c => `<button class="key" data-key="${c}" aria-label="${c}">${c}</button>`).join("")}</div>`).join("");
 
 document.addEventListener("click", e => {
   const t = e.target.closest("button");
   if (!t) return;
   if (t.dataset.level !== undefined) openLevel(+t.dataset.level);
-  else if (t.dataset.tile !== undefined) selectTile(+t.dataset.tile);
-  else if (t.dataset.key) typeLetter(t.dataset.key);
   else if (t.dataset.rung !== undefined) rewind(+t.dataset.rung);
   else if (t.dataset.close) hideDlg(t.dataset.close);
 });
@@ -468,29 +484,42 @@ $("help-btn").onclick = $("help-btn-2").onclick = () => showDlg("help");
 $("back-btn").onclick = showLevels;
 $("undo-btn").onclick = undo;
 $("hint-btn").onclick = hint;
-$("restart-btn").onclick = () => { game = newGame(game.level); render(); };
+$("restart-btn").onclick = () => { game = newGame(game.level); clearBoxes(); render(); };
 $("next-btn").onclick = () => openLevel(game.level.id + 1);
-$("replay-btn").onclick = () => { hideDlg("win"); game = newGame(game.level); render(); };
+$("replay-btn").onclick = () => { hideDlg("win"); game = newGame(game.level); render(); clearBoxes(); };
 $("levels-btn").onclick = showLevels;
 $("reset-btn").onclick = () => showDlg("confirm-reset");
 $("reset-yes").onclick = () => { progress = {}; saveProgress(); hideDlg("confirm-reset"); renderLevels(); };
 
-// Physical keyboard: 1-4 or arrows pick a tile, letters change it, Backspace undoes.
+$("submit-btn").onclick = checkEntry;
+$("entry-form").addEventListener("submit", e => { e.preventDefault(); checkEntry(); });
+
+// Typing in the boxes: one letter each, jump forward automatically, Backspace jumps back, paste fills all four.
+boxes().forEach((box, i) => {
+  box.addEventListener("input", () => {
+    const letters = box.value.toUpperCase().replace(/[^A-Z]/g, "");
+    if (letters.length > 1) {                       // pasted or autocompleted several letters
+      const bs = boxes();
+      [...letters].slice(0, 4 - i).forEach((c, k) => { bs[i + k].value = c; });
+      bs[Math.min(i + letters.length, 3)].focus();
+    } else {
+      box.value = letters;
+      if (letters && i < 3) boxes()[i + 1].focus();
+    }
+    if (game && game.err) { say(""); $("msg").textContent = ""; $("msg").classList.remove("err"); }
+    markBoxes();
+  });
+  box.addEventListener("keydown", e => {
+    const bs = boxes();
+    if (e.key === "Backspace" && !box.value && i > 0) { bs[i - 1].value = ""; bs[i - 1].focus(); markBoxes(); e.preventDefault(); }
+    else if (e.key === "ArrowLeft" && i > 0) { bs[i - 1].focus(); e.preventDefault(); }
+    else if (e.key === "ArrowRight" && i < 3) { bs[i + 1].focus(); e.preventDefault(); }
+    else if (e.key === "Enter") { e.preventDefault(); checkEntry(); }
+  });
+  box.addEventListener("focus", () => box.select());
+});
 document.addEventListener("keydown", e => {
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.key === "Escape") { ["help", "confirm-reset"].forEach(hideDlg); return; }
-  if (!game || !$("win").classList.contains("hidden") || !$("help").classList.contains("hidden")) return;
-  const k = e.key;
-  if (/^[1-4]$/.test(k)) { selectTile(+k - 1); }
-  else if (k === "ArrowLeft" || k === "ArrowRight") {
-    if (game.solved) return;
-    const d = k === "ArrowLeft" ? -1 : 1;
-    game.sel = game.sel === null ? (d > 0 ? 0 : 3) : (game.sel + d + 4) % 4; render();
-  }
-  else if (/^[a-zA-Z]$/.test(k)) typeLetter(k.toUpperCase());
-  else if (k === "Backspace") undo();
-  else return;
-  e.preventDefault();
+  if (e.key === "Escape") ["help", "confirm-reset"].forEach(hideDlg);
 });
 
 renderLevels();
