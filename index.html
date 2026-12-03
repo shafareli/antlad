@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Antonym Ladder</title>
+<meta name="description" content="Turn a word into its opposite, one letter at a time.">
+<meta name="theme-color" content="#4f46e5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Antonym Ladder">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+  :root {
+    --bg: #f6f7fb; --card: #e9ecf3; --text: #14161c; --muted: #5d6474;
+    --primary: #4f46e5; --on-primary: #fff; --start: #6366f1; --target: #f97316;
+    --match: #16a34a; --error: #dc2626; --star: #facc15; --key: #dde1ea;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101217; --card: #1f232c; --text: #eef0f5; --muted: #9aa1b2;
+      --primary: #818cf8; --on-primary: #1e1b4b; --key: #2b303b; --match: #22c55e;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-user-select: none; user-select: none; overscroll-behavior: none;
+  }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; }
+  button:disabled { cursor: default; }
+  button:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+  .app {
+    max-width: 500px; margin: 0 auto; height: 100%; display: flex; flex-direction: column;
+    padding: max(env(safe-area-inset-top), 10px) 16px max(env(safe-area-inset-bottom), 10px);
+  }
+  .hidden { display: none !important; }
+
+  /* Top bar */
+  .bar { display: flex; align-items: center; gap: 8px; min-height: 48px; }
+  .bar h1 { font-size: 22px; margin: 0; flex: 1; font-weight: 800; }
+  .icon-btn { width: 40px; height: 40px; border-radius: 50%; font-size: 20px; display: grid; place-items: center; }
+  .icon-btn:hover { background: var(--card); }
+
+  /* Level list */
+  #levels-screen { flex: 1; overflow-y: auto; padding-bottom: 12px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 8px 0 16px; }
+  .stat { background: var(--card); border-radius: 14px; padding: 12px; }
+  .stat b { display: block; font-size: 18px; }
+  .stat span { font-size: 12px; color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+  .level {
+    background: var(--card); border-radius: 14px; padding: 12px; text-align: left;
+    display: flex; flex-direction: column; gap: 6px; transition: transform .1s;
+  }
+  .level:not(:disabled):active { transform: scale(.97); }
+  .level .top, .level .bottom { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+  .level .pair { font-weight: 800; font-size: 16px; }
+  .level:disabled .pair { opacity: .35; }
+  .s { color: var(--start); } .t { color: var(--target); }
+  .stars { color: var(--star); letter-spacing: 1px; }
+  .stars .off { color: var(--muted); opacity: .5; }
+
+  /* Game */
+  #game-screen { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  .goal { background: var(--card); border-radius: 14px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; }
+  .badge { text-align: center; }
+  .badge small { display: block; font-size: 10px; font-weight: 600; color: var(--muted); }
+  .badge b { font-size: 20px; font-weight: 800; }
+  .arrow { color: var(--muted); font-weight: 700; }
+  .score { margin-left: auto; text-align: right; }
+  .score b { display: block; }
+  .score span { font-size: 13px; color: var(--muted); }
+  .over { color: var(--error); }
+
+  .ladder { flex: 1; overflow-y: auto; min-height: 60px; display: flex; flex-direction: column; gap: 4px; }
+  .rung { display: flex; align-items: center; gap: 12px; padding: 2px 8px; border-radius: 10px; width: 100%; }
+  .rung.current { background: var(--card); }
+  .rung.past:hover { background: var(--card); }
+  .rung .n { width: 44px; text-align: right; font-size: 12px; color: var(--muted); }
+  .rung .letters { display: flex; gap: 4px; }
+  .rung .l {
+    width: 28px; height: 32px; display: grid; place-items: center; border-radius: 6px;
+    font: 700 20px ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  .rung .l.changed { background: color-mix(in srgb, var(--primary) 18%, transparent); }
+  .m { color: var(--match); }
+
+  .tiles { display: flex; justify-content: center; gap: 10px; }
+  .tile {
+    width: 64px; height: 72px; border-radius: 12px; background: var(--card);
+    font-size: 34px; font-weight: 800; display: grid; place-items: center;
+    border: 2px solid transparent; transition: transform .15s, background .15s;
+  }
+  .tile.match { border-color: var(--match); color: var(--match); }
+  .tile.sel { background: var(--primary); color: var(--on-primary); border-color: transparent; transform: scale(1.08); }
+  .shake { animation: shake .36s; }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); } 15% { transform: translateX(-12px); } 35% { transform: translateX(12px); }
+    55% { transform: translateX(-8px); } 75% { transform: translateX(5px); }
+  }
+  .msg { min-height: 36px; text-align: center; font-size: 13px; font-weight: 500; color: var(--muted); display: grid; place-items: center; }
+  .msg.err { color: var(--error); }
+
+  .kb { display: flex; flex-direction: column; gap: 8px; transition: opacity .15s; }
+  .kb.off { opacity: .45; }
+  .kb-row { display: flex; gap: 5px; justify-content: center; }
+  .key { flex: 1; max-width: 44px; height: 46px; border-radius: 7px; background: var(--key); font-size: 19px; font-weight: 600; }
+  .key:not(:disabled):active { filter: brightness(.85); }
+  .key.hint { background: var(--target); color: #fff; }
+  .controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .ctl { border: 1.5px solid var(--card); border-radius: 22px; height: 42px; font-size: 14px; font-weight: 600; color: var(--primary); }
+  .ctl:disabled { opacity: .4; }
+
+  /* Dialogs */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.45); display: grid; place-items: center;
+    padding: 20px; z-index: 10; animation: fade .2s;
+  }
+  @keyframes fade { from { opacity: 0; } }
+  .dialog {
+    background: var(--bg); border-radius: 24px; padding: 24px; width: 100%; max-width: 420px;
+    max-height: 90vh; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;
+  }
+  .dialog h2 { margin: 0; font-size: 26px; font-weight: 800; }
+  .dialog h3 { margin: 4px 0 0; font-size: 15px; }
+  .dialog p { margin: 0; line-height: 1.45; }
+  .center { text-align: center; align-items: center; }
+  .big-stars { font-size: 38px; }
+  .pill { background: color-mix(in srgb, var(--star) 30%, transparent); border-radius: 99px; padding: 3px 10px; font-size: 12px; font-weight: 700; }
+  .boxes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; }
+  .box { background: var(--card); border-radius: 12px; padding: 10px 0; text-align: center; }
+  .box b { display: block; font-size: 22px; }
+  .box span { font-size: 11px; color: var(--muted); }
+  .ladder-card { background: var(--card); border-radius: 12px; padding: 12px; width: 100%; text-align: left; }
+  .ladder-card b { font-size: 14px; }
+  .ladder-card div { font: 14px ui-monospace, Menlo, Consolas, monospace; margin-top: 6px; line-height: 1.5; }
+  .btn { height: 46px; border-radius: 23px; font-weight: 700; width: 100%; }
+  .btn.primary { background: var(--primary); color: var(--on-primary); }
+  .btn.outline { border: 1.5px solid var(--card); color: var(--primary); }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+  .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+  .danger { color: var(--error); }
+  .footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 18px; }
+  .footer button { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Level list -->
+  <section id="levels-screen">
+    <div class="bar">
+      <h1>Antonym Ladder</h1>
+      <button class="icon-btn" id="help-btn" aria-label="How to play">?</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="solved-count">0/0</b><span>Solved</span></div>
+      <div class="stat"><b id="star-count">0/0</b><span>Stars ★</span></div>
+    </div>
+    <div class="grid" id="level-grid"></div>
+    <div class="footer"><button id="reset-btn">Reset progress</button></div>
+  </section>
+
+  <!-- Game -->
+  <section id="game-screen" class="hidden">
+    <div class="bar">
+      <button class="icon-btn" id="back-btn" aria-label="Back to levels">←</button>
+      <h1 id="level-title">Level 1</h1>
+      <button class="icon-btn" id="help-btn-2" aria-label="How to play">?</button>
+    </div>
+    <div class="goal">
+      <div class="badge"><small>FROM</small><b class="s" id="g-start"></b></div>
+      <span class="arrow">→</span>
+      <div class="badge"><small>TO</small><b class="t" id="g-target"></b></div>
+      <div class="score"><b id="g-steps">Steps 0</b><span id="g-par">Par 0</span></div>
+    </div>
+    <div class="ladder" id="ladder"></div>
+    <div class="tiles" id="tiles"></div>
+    <div class="msg" id="msg" aria-live="polite"></div>
+    <div class="kb" id="kb"></div>
+    <div class="controls">
+      <button class="ctl" id="undo-btn">↩ Undo</button>
+      <button class="ctl" id="hint-btn">💡 Hint</button>
+      <button class="ctl" id="restart-btn">⟲ Restart</button>
+    </div>
+  </section>
+</div>
+
+<!-- Dialogs -->
+<div class="overlay hidden" id="help">
+  <div class="dialog" role="dialog" aria-label="How to play">
+    <h2>How to play</h2>
+    <p>Turn the first word into its opposite, one letter at a time.</p>
+    <p>Every word along the way must be a real 4-letter English word, and you can't reuse a word.</p>
+    <h3>Example: HIDE → SEEK</h3>
+    <p class="mono">HIDE → SIDE → SITE → SITS → SETS → SEES → SEEK</p>
+    <p>That's 6 steps, the fewest possible, so it's par.</p>
+    <h3>Moving</h3>
+    <p>Tap one of the four letter tiles, then tap a new letter. If it makes a real word, it's added to your ladder. Use Undo, or tap any earlier word to go back to it. Green letters already match the target.</p>
+    <p>On a computer: press 1–4 (or ← →) to pick a tile, type a letter, Backspace to undo.</p>
+    <h3>Stars</h3>
+    <p>★★★ finish in par<br>★★ within 2 steps of par<br>★ any finish<br>Any hint caps a level at 2 stars; three or more hints cap it at 1.</p>
+    <button class="btn primary" data-close="help">Got it</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="win">
+  <div class="dialog center" role="dialog" aria-label="Level complete">
+    <h2 id="w-head">Solved!</h2>
+    <div class="arrow" id="w-pair"></div>
+    <div class="stars big-stars" id="w-stars"></div>
+    <span class="pill hidden" id="w-best">New best</span>
+    <div class="boxes">
+      <div class="box"><b id="w-steps">0</b><span>Your steps</span></div>
+      <div class="box"><b id="w-par">0</b><span>Par</span></div>
+      <div class="box"><b id="w-hints">0</b><span>Hints</span></div>
+    </div>
+    <div class="ladder-card"><b>Your ladder</b><div id="w-yours"></div></div>
+    <div class="ladder-card hidden" id="w-best-card"><b id="w-best-title"></b><div id="w-solution"></div></div>
+    <button class="btn primary" id="next-btn">Next level</button>
+    <div class="row2">
+      <button class="btn outline" id="replay-btn">Replay</button>
+      <button class="btn outline" id="levels-btn">Levels</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="confirm-reset">
+  <div class="dialog" role="dialog" aria-label="Reset progress">
+    <h2>Reset progress?</h2>
+    <p>This erases all stars and best scores on this device.</p>
+    <div class="row2">
+      <button class="btn outline" data-close="confirm-reset">Cancel</button>
+      <button class="btn outline danger" id="reset-yes">Reset</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+// ---------- Data (generated from data-tools; each par is a proven shortest ladder) ----------
+const WORDS = new Set("ABED ABET ABLE ABLY ABUT ACES ACHE ACID ACME ACNE ACRE ACTS ADDS AEON AERO AFAR AGED AGES AHEM AHOY AIDE AIDS AIMS AINT AIRS AIRY AJAR AKIN ALES ALGA ALLY ALMS ALOE ALPS ALSO ALTO ALUM AMEN AMID AMMO AMOK AMPS ANEW ANKH ANON ANTE ANTI ANTS APES APEX APSE AQUA ARCH ARCS AREA ARIA ARID ARMS ARMY ARTS ASHY ASKS ATOM ATOP AUNT AURA AUTO AVID AWAY AWED AXED AXES AXIS AXLE AXON BABA BABE BABY BACK BADE BAGS BAIL BAIT BAKE BALD BALE BALK BALL BALM BAND BANE BANG BANK BANS BARB BARD BARE BARK BARN BARS BASE BASH BASS BATH BATS BAWL BAYS BEAD BEAK BEAM BEAN BEAR BEAT BEAU BECK BEDS BEEF BEEN BEER BEES BEET BEGS BELL BELT BEND BENT BERG BEST BETA BETS BEVY BIAS BIDE BIDS BIER BIKE BILE BILL BIND BINS BIOS BIRD BITE BITS BLAH BLED BLOB BLOC BLOT BLOW BLUE BLUR BOAR BOAT BODE BODY BOGS BOIL BOLD BOLT BOMB BOND BONE BONG BONY BOOK BOOM BOON BOOS BOOT BORE BORN BOSS BOTH BOTS BOUT BOWL BOWS BOXY BOYS BOZO BRAG BRAN BRAS BRAT BRAY BRED BREW BRIG BRIM BROW BRUT BUCK BUDS BUFF BUGS BULB BULK BULL BUMP BUMS BUNK BUNS BUOY BURN BURP BURR BURY BUSH BUST BUSY BUTT BUYS BUZZ BYES CABS CAGE CAKE CALF CALL CALM CAME CAMP CAMS CANE CANS CANT CAPE CAPS CARD CARE CARP CARS CART CASE CASH CAST CATS CAVE CEDE CELL CENT CHAI CHAP CHAR CHAT CHEF CHEW CHIA CHIC CHIN CHIP CHIT CHOP CHOW CITE CITY CLAD CLAM CLAN CLAP CLAW CLAY CLEF CLIP CLOD CLOT CLUB CLUE COAL COAT COCO CODA CODE COGS COIF COIL COIN COKE COLA COLD COLT COMA COMB COME CONE CONK CONS COOK COOL COOP COOT COPE COPS COPY CORD CORE CORK CORN CORP COST COSY COTS COUP COVE COWL COWS COZY CRAB CRAG CRAM CRAW CREE CREW CRIB CROP CROW CRUX CUBE CUBS CUES CUFF CULT CUPS CURB CURE CURL CURT CUSP CUSS CUTE CUTS CYAN CYST CZAR DABS DADS DAFT DAIS DAME DAMP DAMS DANG DANK DARE DARK DARN DART DASH DATA DATE DAWN DAYS DAZE DEAD DEAF DEAL DEAN DEAR DEBT DECK DEED DEEM DEEP DEER DEFT DEFY DELL DEMI DENS DENT DENY DESK DEWY DIAL DICE DIED DIES DIET DIGS DIKE DILL DIME DINE DING DIPS DIRE DIRK DIRT DISC DISH DISK DISS DIVA DIVE DOCK DOCS DOER DOES DOGS DOLE DOLL DOLT DOME DONE DONS DOOM DOOR DOPE DORM DORY DOSE DOTS DOUR DOVE DOWN DOZE DRAB DRAG DRAW DRAY DREW DRIP DROP DRUG DRUM DUAL DUBS DUCK DUCT DUDE DUDS DUEL DUES DUET DUFF DUKE DULL DULY DUMB DUMP DUNE DUNG DUNK DUOS DUPE DUSK DUST DUTY DYAD DYED DYER DYES EACH EARL EARN EARS EASE EAST EASY EATS ECHO EDDY EDGE EDGY EDIT EELS EGGS EGOS ELKS ELLE ELMS ELSE EMIR EMIT ENDS ENVY EONS EPIC ERAS ESPY ETCH EVEN EVER EVIL EWES EXAM EXES EXIT EYED EYES FACE FACT FADE FADS FAIL FAIN FAIR FAKE FALL FAME FANG FANS FARE FARM FAST FATE FATS FAUN FAWN FEAR FEAT FEDS FEED FEEL FEES FELL FELT FEND FERN FEST FEUD FIAT FIGS FILE FILL FILM FIND FINE FINK FINS FIRE FIRM FIRS FISH FIST FITS FIVE FLAG FLAK FLAN FLAP FLAT FLAW FLAX FLAY FLEA FLED FLEE FLEW FLEX FLIP FLIT FLOG FLOP FLOW FLUE FLUX FOAL FOAM FOCI FOES FOIL FOLD FOLK FOND FONT FOOD FOOL FOOT FORD FORE FORK FORM FORT FOUL FOUR FOWL FOXY FRAT FRAY FREE FRET FROG FROM FUEL FULL FUME FUND FUNK FURS FURY FUSE FUSS FUZZ GAFF GAGE GAGS GAIN GAIT GALA GALL GALS GAME GANG GAPE GAPS GARB GASH GASP GATE GAVE GAWK GAZE GEAR GEEK GEMS GENE GENT GERM GETS GHEE GIFT GIGS GILD GILT GIMP GIRL GIST GIVE GLAD GLAM GLEE GLEN GLIB GLOW GLUE GLUM GLUT GNAT GNAW GOAD GOAL GOAT GODS GOES GOLD GOLF GONE GONG GOOD GOON GORE GOSH GOUT GOWN GRAB GRAD GRAM GRAY GREW GREY GRID GRIM GRIN GRIP GRIT GROG GROW GRUB GULF GULL GUMS GUNK GUNS GURU GUSH GUST GUTS GUYS GYMS GYRO HACK HAIL HAIR HAKE HALE HALF HALL HALO HALT HAND HARD HARE HARK HARM HARP HASH HATE HATH HATS HAUL HAVE HAWK HAYS HAZE HAZY HEAD HEAL HEAP HEAR HEAT HECK HEED HEEL HEFT HEIR HELL HELM HELP HEMP HENS HERB HERD HERE HERO HERS HEWN HICK HIDE HIGH HIKE HILL HIND HINT HIPS HIRE HISS HITS HIVE HOAX HOBO HOCK HOGS HOLD HOLE HOLY HOME HONE HOOD HOOF HOOK HOOP HOPE HOPS HORN HOSE HOST HOUR HOWL HUBS HUED HUES HUFF HUGE HUGS HULA HULK HULL HUMP HUNG HUNK HUNT HURT HUSH HUSK HUTS HYMN IBEX IBIS ICED ICES ICON IDEA IDLE IDOL ILLS IMAM IMPS INCH INKS INKY INNS INTO IONS IRIS IRKS IRON ISLE ITCH ITEM JABS JACK JADE JAGS JAIL JAMB JAMS JARS JAWS JAYS JAZZ JEAN JEEP JERK JEST JETS JIBE JIGS JINX JIVE JOBS JOCK JOIN JOKE JOLT JOSS JOYS JUDO JUKE JUMP JUNE JUNK JURY JUST JUTE KALE KEEL KEEN KEEP KEGS KELP KEPT KERN KETO KEYS KHAN KICK KIDS KILL KILN KILO KILT KIND KING KINK KISS KITE KITH KITS KIWI KNEE KNEW KNIT KNOB KNOT KNOW LABS LACE LACK LACY LADS LADY LAGS LAID LAIN LAIR LAKE LAMA LAMB LAME LAMP LAND LANE LAPS LARK LASH LASS LAST LATE LAUD LAVA LAWN LAWS LAYS LAZY LEAD LEAF LEAK LEAN LEAP LEEK LEER LEFT LEGS LEND LENS LENT LESS LEST LETS LEVY LEWD LIAR LICE LICK LIDS LIED LIEN LIES LIEU LIFE LIFT LIKE LILY LIMB LIME LIMO LIMP LINE LINK LION LIPS LISP LIST LITE LIVE LOAD LOAF LOAN LOBE LOCH LOCK LOCO LODE LOFT LOGO LOGS LOIN LOLL LONE LONG LOOK LOOM LOOP LOOT LOPE LORD LORE LOSE LOSS LOST LOTS LOUD LOVE LOWS LUBE LUCK LUGE LUGS LULL LUMP LUNG LURE LURK LUSH LUST LUTE LYNX LYRE MACE MACS MADE MAGE MAGS MAID MAIL MAIM MAIN MAKE MALE MALL MALT MANA MANE MANS MANY MAPS MARE MARK MARL MARS MART MASH MASK MASS MAST MATE MATH MATS MAZE MEAD MEAL MEAN MEAT MEEK MEET MEIN MELD MELT MEMO MEND MENS MENU MERE MESA MESH MESS META METE MEWS MICE MIEN MIFF MIKE MILD MILE MILK MILL MIME MIND MINE MINK MINT MIRE MISS MIST MITE MITT MOAN MOAT MOBS MOCK MODE MOJO MOLD MOLE MOLT MONK MONO MOOD MOON MOOR MOOT MORA MORE MORN MOSS MOST MOTE MOTH MOVE MUCH MUCK MUFF MUGS MULE MUMS MUSE MUSK MUST MUTE MYTH NAIL NAME NANA NAPE NAPS NARY NAVE NAVY NEAR NEAT NECK NEED NEON NEST NETS NEWS NEWT NEXT NICE NICK NIGH NINE NODE NODS NOIR NONE NOOK NOON NOPE NORM NOSE NOSH NOSY NOTE NOUN NOVA NUDE NUKE NULL NUMB NUNS NUTS OAKS OARS OATH OATS OBEY OBOE ODDS ODES ODOR OFFS OGLE OGRE OHMS OILS OKRA OLDS OMEN OMIT ONCE ONES ONLY ONTO OOZE OPAL OPEN OPTS OPUS ORAL ORBS ORCS OUCH OURS OUTS OVAL OVEN OVER OVUM OWED OWES OWLS OWNS PACE PACK PACT PADS PAGE PAIL PAIN PAIR PALE PALM PALS PANE PANG PANS PANT PAPA PARE PARK PART PASS PAST PATH PATS PAVE PAWN PAWS PAYS PEAK PEAL PEAR PEAS PEAT PECK PEED PEEK PEEL PEEP PEER PELT PENS PEON PERK PERM PERT PESO PEST PETS PEWS PHEW PICK PICS PIED PIER PIES PIGS PIKE PILE PILL PINE PING PINK PINS PINT PIPE PITA PITH PITS PITY PLAN PLAT PLAY PLEA PLEB PLOP PLOT PLOW PLOY PLUG PLUM PLUS PODS POEM POET POKE POLE POLL POLO POLY POND PONG PONY POOL POOP POOR POPE POPS PORE PORK PORT POSE POSH POST POTS POUR POUT PRAM PRAY PREP PREY PRIG PRIM PROD PROF PROP PROS PROW PUBS PUCK PUFF PUGS PUKE PULL PULP PUMA PUMP PUNK PUNS PUNT PUNY PUPA PUPS PURE PURR PUSH PUTS PUTT PYRE QUAD QUAY QUID QUIP QUIT QUIZ RACE RACK RACY RAFT RAGE RAGS RAID RAIL RAIN RAJA RAKE RAMP RAMS RAND RANG RANK RANT RAPS RARE RASH RASP RATE RATS RAVE RAYS RAZE READ REAL REAM REAP REAR REDO REDS REED REEF REEK REEL REFS REIN RELY REND RENT REPS REST RIBS RICE RICH RICK RIDE RIFF RIFT RIGS RILE RIME RIMS RIND RING RINK RIOT RIPE RIPS RISE RISK RITE ROAD ROAM ROAR ROBE ROCK RODE RODS ROLE ROLL ROMP ROOF ROOK ROOM ROOT ROPE ROSE ROSY ROTS ROUT ROVE ROWS RUBS RUBY RUDE RUFF RUGS RUIN RULE RUMP RUNE RUNG RUNS RUNT RUSE RUSH RUSK RUST SACK SACS SAFE SAGA SAGE SAID SAIL SAKE SALE SALT SAME SAND SANE SANG SANK SANS SARI SASH SATE SAVE SAYS SCAB SCAM SCAN SCAR SCUM SEAL SEAM SEAR SEAS SEAT SECT SEED SEEK SEEM SEEN SEEP SEER SEES SELF SELL SEMI SEND SENT SERF SETS SEWN SHAG SHAH SHAM SHAW SHED SHIN SHIP SHIV SHOD SHOE SHOO SHOP SHOT SHOW SHUN SHUT SICK SIDE SIFT SIGH SIGN SILK SILL SILO SINE SING SINK SINS SIRE SITE SITS SIZE SKEW SKID SKIM SKIN SKIP SKIS SKIT SLAB SLAG SLAM SLAP SLAT SLAW SLAY SLED SLEW SLID SLIM SLIP SLIT SLOB SLOG SLOP SLOT SLOW SLUG SLUM SLUR SMOG SMUG SMUT SNAG SNAP SNIP SNOW SNUG SOAK SOAP SOAR SOBS SOCK SODA SOFA SOFT SOIL SOLD SOLE SOLO SOMA SOME SONG SONS SOON SOOT SORE SORT SOUL SOUP SOUR SOUS SPAM SPAN SPAR SPAT SPEC SPED SPIN SPIT SPOT SPUD SPUN SPUR STAB STAG STAR STAY STEM STEP STEW STIR STOP STOW STUB STUD STUN SUBS SUCH SUCK SUDS SUED SUES SUET SUIT SULK SUMS SUNG SUNK SUNS SURE SURF SWAB SWAG SWAM SWAN SWAP SWAT SWAY SWIG SWIM SWUM SYNC TABS TACK TACT TAGS TAIL TAKE TALE TALK TALL TAME TAMP TANG TANK TAPE TAPS TARE TARN TART TASK TAXI TEAK TEAL TEAM TEAR TEAS TEAT TECH TEEN TEES TELL TEMP TEND TENS TENT TERM TERN TEST TEXT THAN THAT THAW THEE THEM THEN THEY THIN THIS THOU THUG THUS TICK TIDE TIDY TIED TIER TIES TIFF TILE TILL TILT TIME TINE TING TINS TINT TINY TIPS TIRE TOAD TOES TOFF TOFU TOGA TOIL TOLD TOLL TOMB TOME TONE TONG TONS TOOK TOOL TOON TOOT TOPS TORE TORN TORT TORY TOSS TOTE TOTS TOUR TOUT TOWN TOYS TRAM TRAP TRAY TREE TREK TREY TRIM TRIO TRIP TROD TROT TRUE TSAR TUBA TUBE TUBS TUCK TUFT TUGS TUNA TUNE TURF TURN TUTU TWEE TWIG TWIN TWIT TWOS TYKE TYPE TYPO TYRE UGLY ULNA UNDO UNIT UNTO UPON URGE URNS USED USER USES VAIL VAIN VALE VAMP VANE VANS VARY VASE VAST VATS VEAL VEER VEIL VEIN VENT VERB VERY VEST VETO VETS VIAL VICE VIEW VILE VINE VISA VITA VIVA VOID VOLE VOLT VOTE VOWS WADE WAFT WAGE WAGS WAIF WAIT WAKE WALK WALL WAND WANE WANT WARD WARE WARM WARN WARP WARS WART WASH WASP WATT WAVE WAVY WAYS WEAK WEAN WEAR WEBS WEDS WEED WEEK WEEP WEIR WELD WELL WELT WENT WEPT WERE WEST WHAT WHEN WHET WHEW WHEY WHIM WHIP WHIT WHOA WHOM WICK WIDE WIFE WIGS WILD WILE WILL WILT WIMP WIND WINE WING WINK WINS WIPE WIRE WIRY WISE WISH WISP WITH WITS WOES WOKE WOLF WOMB WONT WOOD WOOF WOOL WORD WORE WORK WORM WORN WOVE WRAP WREN WRIT WUSS YAMS YANK YARD YARN YAWN YEAH YEAR YELL YELP YOGA YOGI YOKE YOLK YORE YOUR YUAN YUCK YULE YURT ZANY ZEAL ZERO ZEST ZETA ZINC ZING ZIPS ZONE ZOOM ZOOS".split(" "));
+const LEVELS = [["HIRE","FIRE",1,"HIRE FIRE"],["COME","GONE",2,"COME CONE GONE"],["EAST","WEST",3,"EAST FAST FEST WEST"],["JOYS","WOES",3,"JOYS TOYS TOES WOES"],["SEND","KEEP",3,"SEND SEED SEEP KEEP"],["THIS","THAT",3,"THIS THIN THAN THAT"],["RUDE","NICE",3,"RUDE RIDE RICE NICE"],["LIKE","HATE",3,"LIKE HIKE HAKE HATE"],["GRIM","GLAD",3,"GRIM GRAM GLAM GLAD"],["FOUL","FAIR",3,"FOUL FOIL FAIL FAIR"],["MOST","LESS",3,"MOST LOST LEST LESS"],["FINE","SICK",3,"FINE SINE SINK SICK"],["SINK","RISE",3,"SINK RINK RISK RISE"],["LOVE","HATE",4,"LOVE COVE CAVE HAVE HATE"],["NEAT","MESS",4,"NEAT NEST LEST LESS MESS"],["COLD","WARM",4,"COLD CORD WORD WARD WARM"],["GIVE","TAKE",4,"GIVE HIVE HAVE HAKE TAKE"],["WILD","TAME",4,"WILD WILE TILE TALE TAME"],["LOSE","FIND",4,"LOSE LONE LINE FINE FIND"],["RISE","FALL",4,"RISE RILE FILE FILL FALL"],["TALL","TINY",4,"TALL TILL TILE TINE TINY"],["LESS","MORE",4,"LESS LOSS LOSE LORE MORE"],["KIND","MEAN",4,"KIND MIND MEND MEAD MEAN"],["WELL","SICK",4,"WELL SELL SILL SILK SICK"],["HEAL","HARM",4,"HEAL HEAD HERD HARD HARM"],["HERE","GONE",4,"HERE MERE MORE GORE GONE"],["WINS","LOSS",4,"WINS TINS TONS TOSS LOSS"],["GIFT","DEBT",4,"GIFT LIFT LEFT DEFT DEBT"],["CALM","WILD",4,"CALM CALL WALL WILL WILD"],["SOFT","FIRM",4,"SOFT SORT FORT FORM FIRM"],["WENT","CAME",4,"WENT CENT CANT CANE CAME"],["MANY","SOME",4,"MANY MANE SANE SAME SOME"],["CALM","RAGE",4,"CALM PALM PALE PAGE RAGE"],["SINK","SOAR",4,"SINK SICK SOCK SOAK SOAR"],["DULL","KEEN",5,"DULL FULL FELL FEEL KEEL KEEN"],["WORK","REST",5,"WORK PORK PERK PERT PEST REST"],["PUSH","PULL",5,"PUSH HUSH HUSK HULK HULL PULL"],["BOLD","MEEK",5,"BOLD MOLD MELD MELT MEET MEEK"],["SAFE","RISK",5,"SAFE SANE SINE SINK RINK RISK"],["COOL","HEAT",5,"COOL COAL COAT BOAT BEAT HEAT"],["EASY","HARD",5,"EASY EASE BASE BARE HARE HARD"],["FACT","MYTH",5,"FACT FAST MAST MASH MATH MYTH"],["DAWN","DUSK",5,"DAWN DARN DARK DIRK DISK DUSK"],["LOSS","GAIN",5,"LOSS LASS LAWS LAWN LAIN GAIN"],["HEAD","TAIL",5,"HEAD HEAL TEAL TELL TALL TAIL"],["PEAK","BASE",5,"PEAK PERK PARK BARK BARE BASE"],["GOOD","VILE",5,"GOOD HOOD HOLD HOLE VOLE VILE"],["SURE","HAZY",5,"SURE CURE CARE HARE HAZE HAZY"],["TIDY","MESS",5,"TIDY TINY TINS TENS MENS MESS"],["WANT","NEED",5,"WANT RANT RENT REND REED NEED"],["HARD","SOFT",6,"HARD BARD BARE BORE SORE SORT SOFT"],["DEAD","LIVE",6,"DEAD HEAD HERD HERE HIRE HIVE LIVE"],["HUGE","TINY",6,"HUGE LUGE LUBE TUBE TUNE TINE TINY"],["PROS","CONS",6,"PROS PROP CROP COOP COOK CONK CONS"],["HIDE","SEEK",6,"HIDE BIDE BIDS BEDS BEES SEES SEEK"],["FAST","SLOW",6,"FAST CAST COST COOT SOOT SLOT SLOW"],["LOSE","GAIN",6,"LOSE LONE LANE LAND LAID LAIN GAIN"],["SINK","SWIM",6,"SINK SANK SAND SAID SKID SKIM SWIM"],["WEAK","FIRM",6,"WEAK PEAK PERK PORK FORK FORM FIRM"],["LIFT","DROP",6,"LIFT LOFT LOOT COOT COOP CROP DROP"],["REAL","FAKE",6,"REAL HEAL HELL HALL HALE HAKE FAKE"],["PLAY","WORK",6,"PLAY PLAT PEAT PERT PORT PORK WORK"],["NICE","MEAN",6,"NICE MICE MILE MILD MELD MEAD MEAN"],["PURE","FOUL",6,"PURE PORE FORE FORD FOOD FOOL FOUL"],["BIND","FREE",6,"BIND FIND FEND FEED FLED FLEE FREE"],["WISE","FOOL",6,"WISE WILE PILE POLE POLL POOL FOOL"],["RICH","POOR",7,"RICH RICE RILE PILE POLE POLL POOL POOR"],["HOPE","FEAR",7,"HOPE DOPE DOLE DOLL DELL DEAL DEAR FEAR"],["LAZY","BUSY",7,"LAZY LADY LADS LASS BASS BASH BUSH BUSY"],["STOP","MOVE",7,"STOP SHOP CHOP COOP CORP CORE MORE MOVE"],["SHOW","HIDE",7,"SHOW SHOT SOOT SORT SORE SIRE HIRE HIDE"],["KEEP","GIVE",7,"KEEP KEEL FEEL FELL FILL FILE FIVE GIVE"],["DIVE","SOAR",7,"DIVE LIVE LICE LICK SICK SOCK SOAK SOAR"],["SLIM","BULK",7,"SLIM SLAM SEAM BEAM BEAK BECK BUCK BULK"],["DAMP","ARID",9,"DAMP CAMP CARP WARP WART WAIT GAIT GRIT GRID ARID"],["TRUE","FAKE",9,"TRUE TREE THEE THEN TEEN TERN TARN TARE FARE FAKE"]].map(([start, target, par, solution], id) => ({ id, start, target, par, solution: solution.split(" ") }));
+
+// ---------- Word engine ----------
+const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const diffCount = (a, b) => { let n = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) n++; return n; };
+const changedIndex = (a, b) => { let idx = -1; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) { if (idx >= 0) return -1; idx = i; } return idx; };
+function neighbors(word) {
+  const out = [];
+  for (let i = 0; i < word.length; i++) for (const c of ALPHABET) {
+    if (c === word[i]) continue;
+    const w = word.slice(0, i) + c + word.slice(i + 1);
+    if (WORDS.has(w)) out.push(w);
+  }
+  return out;
+}
+function shortestPath(start, target, avoid = new Set()) {
+  if (start === target) return [start];
+  const prev = new Map(), seen = new Set(avoid); seen.add(start);
+  const queue = [start];
+  for (let head = 0; head < queue.length; head++) {
+    const w = queue[head];
+    for (const n of neighbors(w)) {
+      if (seen.has(n)) continue;
+      seen.add(n); prev.set(n, w);
+      if (n === target) { const path = [n]; let c = n; while (prev.has(c)) { c = prev.get(c); path.push(c); } return path.reverse(); }
+      queue.push(n);
+    }
+  }
+  return null;
+}
+function starsFor(steps, par, hints) {
+  let s = steps <= par ? 3 : steps <= par + 2 ? 2 : 1;
+  if (hints >= 3) s = 1; else if (hints > 0) s = Math.min(s, 2);
+  return s;
+}
+
+// ---------- Saved progress (per browser) ----------
+const STORE_KEY = "antonymLadder.progress.v1";
+let progress = {};
+try { progress = JSON.parse(localStorage.getItem(STORE_KEY) || "{}") || {}; } catch (e) { progress = {}; }
+const saveProgress = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(progress)); } catch (e) {} };
+const isUnlocked = id => id === 0 || !!progress[id - 1];
+function recordResult(id, steps, stars) {
+  const old = progress[id];
+  if (!old) { progress[id] = { bestSteps: steps, stars }; saveProgress(); return true; }
+  const better = steps < old.bestSteps || stars > old.stars;
+  progress[id] = { bestSteps: Math.min(old.bestSteps, steps), stars: Math.max(old.stars, stars) };
+  saveProgress();
+  return better;
+}
+
+// ---------- Game state ----------
+let game = null;
+const $ = id => document.getElementById(id);
+const plural = n => n === 1 ? "" : "s";
+const starHTML = n => [0, 1, 2].map(i => i < n ? "★" : '<span class="off">☆</span>').join("");
+const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
+
+function newGame(level) {
+  return { level, ladder: [level.start], sel: null, msg: "Tap a letter, then pick a new one.", err: false, hints: 0, hinted: null, solved: false };
+}
+const current = () => game.ladder[game.ladder.length - 1];
+const steps = () => game.ladder.length - 1;
+
+function say(text, err = false) { game.msg = text; game.err = err; }
+function reject(text) {
+  say(text, true); buzz(60);
+  const t = $("tiles"); t.classList.remove("shake"); void t.offsetWidth; t.classList.add("shake");
+}
+
+function selectTile(i) {
+  if (game.solved) return;
+  game.sel = game.sel === i ? null : i;
+  render();
+}
+function typeLetter(letter) {
+  if (!game || game.solved) return;
+  if (game.sel === null) { reject("First tap the letter you want to change."); return render(); }
+  const cur = current();
+  if (cur[game.sel] === letter) { reject("That's the same letter."); return render(); }
+  submit(cur.slice(0, game.sel) + letter + cur.slice(game.sel + 1));
+}
+function submit(word) {
+  const cur = current(), L = game.level;
+  if (diffCount(cur, word) !== 1) reject("Change exactly one letter.");
+  else if (!WORDS.has(word)) reject(`${word} isn't in the dictionary.`);
+  else if (game.ladder.includes(word)) reject(`You've already used ${word}.`);
+  else {
+    game.ladder.push(word); game.hinted = null; buzz(10);
+    if (word === L.target) {
+      game.solved = true; game.sel = null;
+      say(`Solved in ${steps()} step${plural(steps())}!`);
+      const stars = starsFor(steps(), L.par, game.hints);
+      const best = recordResult(L.id, steps(), stars);
+      render();
+      setTimeout(() => showWin(stars, best), 550);
+      return;
+    }
+    const left = diffCount(word, L.target);
+    say(`${word} ✓ — ${left} letter${plural(left)} still ${left === 1 ? "differs" : "differ"} from ${L.target}.`);
+  }
+  render();
+}
+function undo() {
+  if (game.solved || game.ladder.length < 2) return;
+  game.ladder.pop(); game.hinted = null; say(`Back to ${current()}.`); render();
+}
+function rewind(i) {
+  if (game.solved || i >= game.ladder.length - 1) return;
+  game.ladder.length = i + 1; game.hinted = null; say(`Back to ${current()}.`); render();
+}
+function hint() {
+  if (game.solved) return;
+  const used = new Set(game.ladder.slice(0, -1));
+  const path = shortestPath(current(), game.level.target, used);
+  if (!path || path.length < 2) { reject("No route from here without reusing a word. Try Undo."); return render(); }
+  const next = path[1], left = path.length - 1;
+  game.hints++; game.hinted = next; game.sel = changedIndex(current(), next);
+  say(`Try ${next}. Best finish from here: ${left} more step${plural(left)}.`);
+  render();
+}
+
+// ---------- Rendering ----------
+function renderLevels() {
+  const done = Object.keys(progress).length;
+  const stars = Object.values(progress).reduce((s, r) => s + r.stars, 0);
+  $("solved-count").textContent = `${done}/${LEVELS.length}`;
+  $("star-count").textContent = `${stars}/${LEVELS.length * 3}`;
+  $("level-grid").innerHTML = LEVELS.map(l => {
+    const open = isUnlocked(l.id), rec = progress[l.id];
+    return `<button class="level" data-level="${l.id}" ${open ? "" : "disabled"} aria-label="Level ${l.id + 1}, ${l.start} to ${l.target}${open ? "" : ", locked"}">
+      <div class="top"><span>Level ${l.id + 1}</span><span>${open ? "" : "🔒"}</span></div>
+      <div class="pair"><span class="s">${l.start}</span> <span class="arrow">→</span> <span class="t">${l.target}</span></div>
+      <div class="bottom"><span>Par ${l.par}</span><span class="stars">${starHTML(rec ? rec.stars : 0)}</span></div>
+    </button>`;
+  }).join("");
+}
+
+function render() {
+  const L = game.level, tgt = L.target, cur = current();
+  $("level-title").textContent = `Level ${L.id + 1}`;
+  $("g-start").textContent = L.start; $("g-target").textContent = tgt;
+  $("g-steps").textContent = `Steps ${steps()}`;
+  $("g-steps").classList.toggle("over", steps() > L.par);
+  $("g-par").textContent = `Par ${L.par}`;
+
+  $("ladder").innerHTML = game.ladder.map((w, i) => {
+    const ch = i > 0 ? changedIndex(game.ladder[i - 1], w) : -1;
+    const last = i === game.ladder.length - 1;
+    const letters = [...w].map((c, j) => `<span class="l${j === ch ? " changed" : ""}${tgt[j] === c ? " m" : ""}">${c}</span>`).join("");
+    return `<button class="rung ${last ? "current" : "past"}" data-rung="${i}" ${last || game.solved ? "disabled" : ""}>
+      <span class="n">${i === 0 ? "Start" : i}</span><span class="letters">${letters}</span></button>`;
+  }).join("");
+  const lad = $("ladder"); lad.scrollTop = lad.scrollHeight;
+
+  $("tiles").innerHTML = [...cur].map((c, i) =>
+    `<button class="tile${game.sel === i ? " sel" : ""}${tgt[i] === c ? " match" : ""}" data-tile="${i}" ${game.solved ? "disabled" : ""}
+      aria-label="Letter ${c}, position ${i + 1}" aria-pressed="${game.sel === i}">${c}</button>`).join("");
+
+  const msg = $("msg"); msg.textContent = game.msg; msg.classList.toggle("err", game.err);
+
+  const enabled = game.sel !== null && !game.solved;
+  const hintLetter = game.hinted ? game.hinted[changedIndex(cur, game.hinted)] : null;
+  $("kb").classList.toggle("off", !enabled);
+  $("kb").querySelectorAll(".key").forEach(k => {
+    k.disabled = !enabled;
+    k.classList.toggle("hint", k.dataset.key === hintLetter);
+  });
+  $("undo-btn").disabled = game.ladder.length < 2 || game.solved;
+  $("hint-btn").disabled = game.solved;
+}
+
+function showWin(stars, isBest) {
+  const L = game.level, s = steps();
+  $("w-head").textContent = s <= L.par ? (game.hints ? "Par reached!" : "Perfect ladder!") : s <= L.par + 2 ? "So close!" : "Solved!";
+  $("w-pair").textContent = `${L.start} → ${L.target}`;
+  $("w-stars").innerHTML = starHTML(stars);
+  $("w-best").classList.toggle("hidden", !isBest);
+  $("w-steps").textContent = s; $("w-par").textContent = L.par; $("w-hints").textContent = game.hints;
+  $("w-yours").textContent = game.ladder.join(" → ");
+  $("w-best-card").classList.toggle("hidden", s <= L.par);
+  $("w-best-title").textContent = `Shortest ladder (${L.par} steps)`;
+  $("w-solution").textContent = L.solution.join(" → ");
+  $("next-btn").classList.toggle("hidden", L.id + 1 >= LEVELS.length);
+  showDlg("win");
+}
+
+// ---------- Navigation ----------
+function openLevel(id) {
+  if (!LEVELS[id] || !isUnlocked(id)) return;
+  game = newGame(LEVELS[id]);
+  hideDlg("win");
+  $("levels-screen").classList.add("hidden");
+  $("game-screen").classList.remove("hidden");
+  render();
+}
+function showLevels() {
+  game = null; hideDlg("win");
+  $("game-screen").classList.add("hidden");
+  $("levels-screen").classList.remove("hidden");
+  renderLevels();
+}
+const showDlg = id => $(id).classList.remove("hidden");
+const hideDlg = id => $(id).classList.add("hidden");
+
+// ---------- Wiring ----------
+$("kb").innerHTML = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"].map(r =>
+  `<div class="kb-row">${[...r].map(c => `<button class="key" data-key="${c}" aria-label="${c}">${c}</button>`).join("")}</div>`).join("");
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("button");
+  if (!t) return;
+  if (t.dataset.level !== undefined) openLevel(+t.dataset.level);
+  else if (t.dataset.tile !== undefined) selectTile(+t.dataset.tile);
+  else if (t.dataset.key) typeLetter(t.dataset.key);
+  else if (t.dataset.rung !== undefined) rewind(+t.dataset.rung);
+  else if (t.dataset.close) hideDlg(t.dataset.close);
+});
+$("help-btn").onclick = $("help-btn-2").onclick = () => showDlg("help");
+$("back-btn").onclick = showLevels;
+$("undo-btn").onclick = undo;
+$("hint-btn").onclick = hint;
+$("restart-btn").onclick = () => { game = newGame(game.level); render(); };
+$("next-btn").onclick = () => openLevel(game.level.id + 1);
+$("replay-btn").onclick = () => { hideDlg("win"); game = newGame(game.level); render(); };
+$("levels-btn").onclick = showLevels;
+$("reset-btn").onclick = () => showDlg("confirm-reset");
+$("reset-yes").onclick = () => { progress = {}; saveProgress(); hideDlg("confirm-reset"); renderLevels(); };
+
+// Physical keyboard: 1-4 or arrows pick a tile, letters change it, Backspace undoes.
+document.addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "Escape") { ["help", "confirm-reset"].forEach(hideDlg); return; }
+  if (!game || !$("win").classList.contains("hidden") || !$("help").classList.contains("hidden")) return;
+  const k = e.key;
+  if (/^[1-4]$/.test(k)) { selectTile(+k - 1); }
+  else if (k === "ArrowLeft" || k === "ArrowRight") {
+    if (game.solved) return;
+    const d = k === "ArrowLeft" ? -1 : 1;
+    game.sel = game.sel === null ? (d > 0 ? 0 : 3) : (game.sel + d + 4) % 4; render();
+  }
+  else if (/^[a-zA-Z]$/.test(k)) typeLetter(k.toUpperCase());
+  else if (k === "Backspace") undo();
+  else return;
+  e.preventDefault();
+});
+
+renderLevels();
+// Offline support once hosted (ignored where service workers aren't allowed).
+try {
+  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+} catch (e) {}
+</script>
+</body>
+</html>
